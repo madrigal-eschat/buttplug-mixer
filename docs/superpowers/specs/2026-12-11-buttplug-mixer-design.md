@@ -70,6 +70,30 @@ Before any real work, show that a server built on the library can expose a
 mirrored device, that a v3 and a v4 program can both connect to it, and that
 commands reach Intiface Central. If it cannot, return to approach B.
 
+## Repository practices
+
+Built the way the other madrigal-eschat projects are, starting from the Rust
+templates in `madrigal-eschat/ci-workflows` (`examples/rust-project-ci.yml` and
+`examples/rust-releaserc.json`):
+
+- **GitHub Actions:** `ci.yml` calling the shared workflows, each pinned to a
+  commit SHA with its version in a comment, never `@main`: `_rust-ci.yml`
+  (fmt, check, clippy, test), `_rust-coverage.yml` on pull requests,
+  `_commitlint.yml`, `_gitleaks.yml`, `_markdown-lint.yml`, `_prose-lint.yml`,
+  `_semrel.yml`, and `_rust-release-assets.yml` for the binary.
+- **pre-commit:** fmt, clippy and tests, as in the sibling repos.
+- **Commits:** Conventional Commits, checked by commitlint
+  (`commitlint.config.mjs`); no attribution trailers. Identity is Madrigal
+  Eschat, never the personal one.
+- **Releases:** semantic-release (`.releaserc.json`), with the version kept in
+  `Cargo.toml` and `Cargo.lock`.
+- **Also as siblings have them:** `.editorconfig`, `.markdownlint.jsonc`,
+  `.github/dependabot.yml` with its auto-merge workflow, `CODEOWNERS`, `LICENSE`,
+  and a `CLAUDE.md` describing the architecture and commands.
+- **Tests:** diff coverage must stay at 100% on pull requests, as the shared
+  coverage workflow requires.
+- Dependency versions must be at least seven days old when chosen.
+
 ## Proposals, not yet confirmed
 
 - Each toy's mode is remembered across restarts, in
