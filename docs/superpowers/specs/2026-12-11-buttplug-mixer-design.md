@@ -4,7 +4,7 @@ Naming: the project avoids "Intiface", a registered trademark of Nonpolynomial
 Labs for their apps (see buttplug.io's Intiface ecosystem page). Buttplug names
 the library and protocol this project uses.
 
-Status: draft, not yet approved.
+Status: approved 2026-12-11, including the proposals. Next: the throwaway test.
 
 ## Intent
 
