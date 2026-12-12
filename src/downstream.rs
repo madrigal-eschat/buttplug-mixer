@@ -16,6 +16,7 @@ use futures::stream::{BoxStream, SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
+use tokio::task::JoinSet;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -44,14 +45,20 @@ pub type Mirrors = watch::Receiver<Arc<DeviceConfigurationManager>>;
 /// each one on its own task.
 pub async fn serve(listener: TcpListener, mirrors: Mirrors, events: mpsc::Sender<ProgramEvent>) {
     let mut client: ClientId = 0;
+    // The connections belong to this future: dropping it closes them all.
+    let mut connections = JoinSet::new();
     loop {
-        // A failed accept (out of file handles, say) is skipped.
-        let accepted = listener.accept().await.ok();
-        accepted.into_iter().for_each(|(stream, _)| {
-            client += 1;
-            let dcm = mirrors.borrow().clone();
-            tokio::spawn(run_connection(client, stream, dcm, events.clone()));
-        });
+        tokio::select! {
+            accepted = listener.accept() => {
+                // A failed accept (out of file handles, say) is skipped.
+                accepted.into_iter().for_each(|(stream, _)| {
+                    client += 1;
+                    let dcm = mirrors.borrow().clone();
+                    connections.spawn(run_connection(client, stream, dcm, events.clone()));
+                });
+            }
+            Some(_) = connections.join_next() => {}
+        }
     }
 }
 
@@ -246,6 +253,7 @@ pub(crate) mod tests {
         pub addr: SocketAddr,
         pub mirrors: watch::Sender<Arc<DeviceConfigurationManager>>,
         pub events: mpsc::Receiver<ProgramEvent>,
+        pub task: tokio::task::JoinHandle<()>,
     }
 
     /// A listener on a free localhost port serving mirrors of `toys`.
@@ -254,11 +262,12 @@ pub(crate) mod tests {
         let addr = listener.local_addr().unwrap();
         let (mirrors, rx) = watch::channel(Arc::new(build_mirror_config(toys)));
         let (tx, events) = mpsc::channel(256);
-        tokio::spawn(serve(listener, rx, tx));
+        let task = tokio::spawn(serve(listener, rx, tx));
         Fake {
             addr,
             mirrors,
             events,
+            task,
         }
     }
 
@@ -502,6 +511,16 @@ pub(crate) mod tests {
                     .to_string(),
             );
         }
+    }
+
+    #[tokio::test]
+    async fn stopping_the_listener_closes_its_connections() {
+        let fake = start(&[edge(7)]).await;
+        let mut v3 = V3::connect(fake.addr, "three").await;
+        fake.task.abort();
+        let end = tokio::time::timeout(Duration::from_secs(10), v3.ws.next()).await;
+        let closed = matches!(end, Ok(None | Some(Err(_)) | Some(Ok(Message::Close(_)))));
+        assert!(closed, "{end:?}");
     }
 
     #[test]
