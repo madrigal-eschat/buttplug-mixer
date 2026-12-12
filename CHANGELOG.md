@@ -1,3 +1,11 @@
+# [1.5.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.4.0...v1.5.0) (2026-12-12)
+
+
+### Features
+
+* **daemon:** wire the listener, mixer and upstream together ([ed17b1c](https://github.com/madrigal-eschat/buttplug-mixer/commit/ed17b1c8b8ac87510859391087b9109a16782aff))
+* run the mixer headless from the command line ([bb2f1b3](https://github.com/madrigal-eschat/buttplug-mixer/commit/bb2f1b3d3b1f470d9da41c9af0fdf8e1b54d796f))
+
 # [1.4.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.3.0...v1.4.0) (2026-12-12)
 
 
