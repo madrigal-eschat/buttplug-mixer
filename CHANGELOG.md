@@ -1,3 +1,12 @@
+# [1.4.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.3.0...v1.4.0) (2026-12-12)
+
+
+### Features
+
+* **downstream:** close program connections when the listener stops ([b13466e](https://github.com/madrigal-eschat/buttplug-mixer/commit/b13466e8c30508cb1fa024d4b4f75c08b1f3e428))
+* **mirror:** give each mirror the upstream device index ([da6fb12](https://github.com/madrigal-eschat/buttplug-mixer/commit/da6fb12bb994d0c0b09ca6dbc34594505a75a289))
+* **upstream:** connect to the real server and drive its toys ([2dd717b](https://github.com/madrigal-eschat/buttplug-mixer/commit/2dd717bac3e6b456ec2cb559198a4aaaa781365d))
+
 # [1.3.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.2.0...v1.3.0) (2026-12-12)
 
 
