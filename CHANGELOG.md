@@ -1,3 +1,11 @@
+# [1.3.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.2.0...v1.3.0) (2026-12-12)
+
+
+### Features
+
+* **downstream:** serve each program its own mirror server ([dab92f7](https://github.com/madrigal-eschat/buttplug-mixer/commit/dab92f780da1bf4bfde74e4c703c73b1c9a6fbe7))
+* **mirror:** describe upstream toys as mirror devices ([412ef89](https://github.com/madrigal-eschat/buttplug-mixer/commit/412ef89fd9ce5977b09b822d5dccd8dfe8db3fa2))
+
 # [1.2.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.1.0...v1.2.0) (2026-12-12)
 
 
