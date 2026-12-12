@@ -326,7 +326,7 @@ pub(crate) mod tests {
     }
 
     /// The next value the fake upstream's toy is set to.
-    async fn toy_value(fake: &mut Fake) -> (u32, i32) {
+    pub(crate) async fn toy_value(fake: &mut Fake) -> (u32, i32) {
         loop {
             if let ProgramEvent::Output { key, value, .. } = next_event(&mut fake.events).await {
                 return (key.feature, value);
@@ -334,7 +334,7 @@ pub(crate) mod tests {
         }
     }
 
-    async fn running(config: Config, path: Option<PathBuf>) -> (Fake, Handle) {
+    pub(crate) async fn running(config: Config, path: Option<PathBuf>) -> (Fake, Handle) {
         let fake = start_fake(&[edge(7)]).await;
         let mut handle = start(settings(fake.addr, path), config).await.unwrap();
         connected(&mut handle).await;

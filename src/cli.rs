@@ -34,7 +34,8 @@ Options:
   -h, --help          Print this help
   -V, --version       Print the version
 
-With no --headless it runs the terminal interface: ↑↓ toy, ←→ mode, q quit.
+With no --headless it runs the terminal interface: ↑↓ toy, ←→ mode, Tab
+to the programs, where +/- move one up or down the priority order, q quit.
 ";
 
 /// Settings given on the command line; they win over the config file.
