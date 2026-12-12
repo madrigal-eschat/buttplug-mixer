@@ -251,6 +251,39 @@ impl Mixer {
         self.remix(|_| true)
     }
 
+    /// The priority order as it applies: the set order, then the names of
+    /// connected programs not in it, in connection order.
+    pub fn effective_priority(&self) -> Vec<String> {
+        let mut order = self.priority.clone();
+        let mut clients: Vec<&Client> = self.clients.values().collect();
+        clients.sort_by_key(|c| c.seq);
+        for c in clients {
+            if !order.contains(&c.name) {
+                order.push(c.name.clone());
+            }
+        }
+        order
+    }
+
+    /// Moves a program one place up (towards first) or down in the
+    /// effective priority order, which becomes the set order.
+    pub fn move_priority(&mut self, name: &str, up: bool) -> Vec<Change> {
+        let mut order = self.effective_priority();
+        let Some(from) = order.iter().position(|n| n == name) else {
+            return vec![];
+        };
+        let to = if up {
+            from.checked_sub(1)
+        } else {
+            Some(from + 1)
+        };
+        let Some(to) = to.filter(|t| *t < order.len()) else {
+            return vec![];
+        };
+        order.swap(from, to);
+        self.set_priority(order)
+    }
+
     pub fn connect(&mut self, client: ClientId, name: &str) {
         self.seq += 1;
         self.clients.insert(
@@ -763,6 +796,30 @@ mod tests {
         m.connect(A, "a");
         m.set_level(A, &vib(0, 0), 3);
         assert_eq!(m.snapshot()[0].programs[0].level, 0.0);
+    }
+
+    #[test]
+    fn effective_priority_lists_unlisted_programs_in_connection_order() {
+        let mut m = mixer(Mode::Priority);
+        m.connect(3, "a");
+        m.connect(4, "c");
+        m.set_priority(vec!["c".into(), "gone".into()]);
+        assert_eq!(m.effective_priority(), ["c", "gone", "a", "b"]);
+    }
+
+    #[test]
+    fn moving_a_program_up_and_down_reorders_and_remixes() {
+        let mut m = mixer(Mode::Priority);
+        m.set_level(A, &vib(0, 0), 5);
+        m.set_level(B, &vib(0, 0), 12);
+        assert_eq!(m.move_priority("b", true), change(vib(0, 0), 12));
+        assert_eq!(m.priority(), ["b", "a"]);
+        assert_eq!(m.move_priority("b", true), vec![]);
+        assert_eq!(m.move_priority("b", false), change(vib(0, 0), 5));
+        assert_eq!(m.priority(), ["a", "b"]);
+        assert_eq!(m.move_priority("b", false), vec![]);
+        assert_eq!(m.move_priority("nobody", true), vec![]);
+        assert_eq!(m.priority(), ["a", "b"]);
     }
 
     #[test]

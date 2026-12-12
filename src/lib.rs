@@ -4,6 +4,7 @@
 //! and the build plan in `docs/superpowers/plans/2026-12-12-buttplug-mixer.md`.
 
 pub mod config;
+pub mod daemon;
 pub mod downstream;
 pub mod mirror;
 pub mod mixer;

@@ -258,7 +258,12 @@ pub(crate) mod tests {
 
     /// A listener on a free localhost port serving mirrors of `toys`.
     pub(crate) async fn start(toys: &[ToyDescription]) -> Fake {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        start_on("127.0.0.1:0", toys).await
+    }
+
+    /// A listener on `addr` serving mirrors of `toys`.
+    pub(crate) async fn start_on(addr: &str, toys: &[ToyDescription]) -> Fake {
+        let listener = TcpListener::bind(addr).await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (mirrors, rx) = watch::channel(Arc::new(build_mirror_config(toys)));
         let (tx, events) = mpsc::channel(256);
