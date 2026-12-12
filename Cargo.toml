@@ -1,0 +1,13 @@
+[package]
+name = "buttplug-mixer"
+version = "0.0.0"
+edition = "2024"
+description = "Lets several Buttplug programs drive the same toys at once."
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "buttplug-mixer"
+path = "src/main.rs"
+
+[dependencies]
