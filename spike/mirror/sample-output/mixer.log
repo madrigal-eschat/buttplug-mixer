@@ -1,0 +1,49 @@
+[upstream] connected to Some("upstream-engine"), 1 device(s)
+[upstream]   #0 Aneros Vivi features=2
+[mixer] listening on ws://127.0.0.1:22346
+[conn 1] websocket handshake failed from 127.0.0.1:64437: WebSocket protocol error: Handshake not finished
+[conn 2] websocket open from 127.0.0.1:64438
+[conn 2] <- [{"RequestServerInfo":{"ClientName":"v4 test client (buttplug_client 10)","Id":1,"ProtocolVersionMajor":4,"ProtocolVersionMinor":0}}]
+[conn 2] (spec Version4) 
+[conn 2] -> [{"ServerInfo":{"Id":1,"MaxPingTime":0,"ProtocolVersionMajor":4,"ProtocolVersionMinor":0,"ServerName":"buttplug-mixer spike"}}]
+[conn 2] <- [{"RequestDeviceList":{"Id":2}}]
+[conn 2] (spec Version4) 
+[conn 2] -> [{"DeviceList":{"Devices":{"0":{"DeviceDisplayName":"Aneros Vivi","DeviceFeatures":{"0":{"FeatureDescription":"Perineum Vibrator","FeatureIndex":0,"Output":{"Vibrate":{"Value":[0,127]}}},"1":{"FeatureDescription":"Internal Vibrator","FeatureIndex":1,"Output":{"Vibrate":{"Value":[0,127]}}}},"DeviceIndex":0,"DeviceMessageTimingGap":100,"DeviceName":"Aneros Vivi"}},"Id":2}}]
+[conn 2] <- [{"StartScanning":{"Id":3}}]
+[conn 2] (spec Version4) 
+[conn 2] -> [{"Ok":{"Id":3}}]
+[conn 2] -> [{"ScanningFinished":{"Id":0}}]
+[conn 2] <- [{"OutputCmd":{"Command":{"Vibrate":{"Value":77}},"DeviceIndex":0,"FeatureIndex":0,"Id":4}}]
+[conn 2] (spec Version4) 
+[conn 2] -> [{"Ok":{"Id":4}}]
+[conn 2] <- [{"OutputCmd":{"Command":{"Vibrate":{"Value":77}},"DeviceIndex":0,"FeatureIndex":1,"Id":5}}]
+[conn 2] mirror dev 0 feat 0 Vibrate = 77 -> upstream dev 0 : Ok(())
+[conn 2] (spec Version4) 
+[conn 2] -> [{"Ok":{"Id":5}}]
+[conn 2] mirror dev 0 feat 1 Vibrate = 77 -> upstream dev 0 : Ok(())
+[conn 3] websocket open from 127.0.0.1:64439
+[conn 3] <- [{"RequestServerInfo":{"ClientName":"v3 test client (raw JSON)","Id":1,"MessageVersion":3}}]
+[conn 3] (spec Version3) 
+[conn 3] -> [{"ServerInfo":{"Id":1,"MaxPingTime":0,"MessageVersion":3,"ServerName":"buttplug-mixer spike"}}]
+[conn 3] <- [{"RequestDeviceList":{"Id":2}}]
+[conn 3] (spec Version3) 
+[conn 3] -> [{"DeviceList":{"Devices":[{"DeviceDisplayName":"Aneros Vivi","DeviceIndex":0,"DeviceMessageTimingGap":100,"DeviceMessages":{"ScalarCmd":[{"ActuatorType":"Vibrate","FeatureDescriptor":"Perineum Vibrator","StepCount":127},{"ActuatorType":"Vibrate","FeatureDescriptor":"Internal Vibrator","StepCount":127}],"StopDeviceCmd":{}},"DeviceName":"Aneros Vivi"}],"Id":2}}]
+[conn 3] <- [{"ScalarCmd":{"DeviceIndex":0,"Id":3,"Scalars":[{"ActuatorType":"Vibrate","Index":0,"Scalar":0.3},{"ActuatorType":"Vibrate","Index":1,"Scalar":0.3}]}}]
+[conn 3] (spec Version3) 
+[conn 3] -> [{"Ok":{"Id":3}}]
+[conn 3] mirror dev 0 feat 0 Vibrate = 39 -> upstream dev 0 : Ok(())
+[conn 3] mirror dev 0 feat 1 Vibrate = 39 -> upstream dev 0 : Ok(())
+[conn 2] <- [{"StopCmd":{"DeviceIndex":0,"Id":6,"Inputs":true,"Outputs":true}}]
+[conn 2] (spec Version4) 
+[conn 2] -> [{"Ok":{"Id":6}}]
+[conn 2] mirror dev 0 feat 0 Vibrate = 0 -> upstream dev 0 : Ok(())
+[conn 2] mirror dev 0 feat 1 Vibrate = 0 -> upstream dev 0 : Ok(())
+[conn 2] -> [{"DeviceList":{"Devices":{},"Id":0}}]
+[conn 2] closed
+[conn 3] <- [{"StopDeviceCmd":{"DeviceIndex":0,"Id":4}}]
+[conn 3] (spec Version3) 
+[conn 3] -> [{"Ok":{"Id":4}}]
+[conn 3] mirror dev 0 feat 0 Vibrate = 0 -> upstream dev 0 : Ok(())
+[conn 3] -> [{"Error":{"ErrorCode":3,"ErrorMessage":"{\"ButtplugMessageError\":{\"MessageConversionError\":\"Message V4(DeviceList(DeviceListV4 { id: 0, devices: {} })) not in Spec V3! This is a server bug.\"}}","Id":0}}]
+[conn 3] mirror dev 0 feat 1 Vibrate = 0 -> upstream dev 0 : Ok(())
+[conn 3] closed

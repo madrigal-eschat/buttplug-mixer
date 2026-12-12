@@ -1,0 +1,40 @@
+[package]
+name = "mirror-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Throwaway test: mirror an upstream Buttplug server's devices to several clients."
+
+[[bin]]
+name = "mixer"
+path = "src/main.rs"
+
+[[bin]]
+name = "v4client"
+path = "src/bin/v4client.rs"
+
+[[bin]]
+name = "v3client"
+path = "src/bin/v3client.rs"
+
+[[bin]]
+name = "fakedevice"
+path = "src/bin/fakedevice.rs"
+
+[dependencies]
+# The mixer: server side and upstream client side share buttplug_core 11.
+buttplug_server = "=12.0.2"
+buttplug_core = "=11.0.2"
+buttplug_server_device_config = "=12.0.1"
+buttplug_transport_websocket_tungstenite = "=12.0.0"
+buttplug_client = "=11.0.1"
+# The v4 test client, at the major version dev-events-haptics-bridge uses.
+buttplug_client_v10 = { package = "buttplug_client", version = "=10.0.3" }
+buttplug_transport_v10 = { package = "buttplug_transport_websocket_tungstenite", version = "=10.0.3" }
+tokio = { version = "=1.54.1", features = ["full"] }
+tokio-tungstenite = "=0.30.0"
+futures = "=0.3.34"
+uuid = { version = "=1.29.1", features = ["v4"] }
+serde_json = "=1.0.154"
+
+[workspace]

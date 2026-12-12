@@ -1,0 +1,9 @@
+[v3] -> [{"RequestServerInfo":{"ClientName":"v3 test client (raw JSON)","Id":1,"MessageVersion":3}}]
+[v3] <- [{"ServerInfo":{"Id":1,"MaxPingTime":0,"MessageVersion":3,"ServerName":"buttplug-mixer spike"}}]
+[v3] -> [{"RequestDeviceList":{"Id":2}}]
+[v3] <- [{"DeviceList":{"Devices":[{"DeviceDisplayName":"Aneros Vivi","DeviceIndex":0,"DeviceMessageTimingGap":100,"DeviceMessages":{"ScalarCmd":[{"ActuatorType":"Vibrate","FeatureDescriptor":"Perineum Vibrator","StepCount":127},{"ActuatorType":"Vibrate","FeatureDescriptor":"Internal Vibrator","StepCount":127}],"StopDeviceCmd":{}},"DeviceName":"Aneros Vivi"}],"Id":2}}]
+[v3] -> [{"ScalarCmd":{"DeviceIndex":0,"Id":3,"Scalars":[{"ActuatorType":"Vibrate","Index":0,"Scalar":0.3},{"ActuatorType":"Vibrate","Index":1,"Scalar":0.3}]}}]
+[v3] <- [{"Ok":{"Id":3}}]
+[v3] -> [{"StopDeviceCmd":{"DeviceIndex":0,"Id":4}}]
+[v3] <- [{"Ok":{"Id":4}}]
+[v3] closed

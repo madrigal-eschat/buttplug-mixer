@@ -1,0 +1,6 @@
+[v4] connected to Some("buttplug-mixer spike")
+[v4] device #0 "Aneros Vivi" features=2
+[v4] vibrate feature 0 at 0.6: Ok(())
+[v4] vibrate feature 1 at 0.6: Ok(())
+[v4] stop device #0: Ok(())
+[v4] disconnected

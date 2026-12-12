@@ -1,0 +1,7 @@
+[device] registered: {"identifier":"spike-aneros","address":"spike-aneros-1","version":0}
+[device] write [F1, 4D] (motor Some(0), speed Some(77)/127)
+[device] write [F2, 4D] (motor Some(1), speed Some(77)/127)
+[device] write [F1, 27] (motor Some(0), speed Some(39)/127)
+[device] write [F2, 27] (motor Some(1), speed Some(39)/127)
+[device] write [F1, 00] (motor Some(0), speed Some(0)/127)
+[device] write [F2, 00] (motor Some(1), speed Some(0)/127)
