@@ -1,6 +1,7 @@
 //! The terminal interface: the toy list and mode selection from the design
 //! sketch, drawn with ratatui and driven by crossterm key events.
 
+pub mod activity;
 pub mod app;
 pub mod view;
 
