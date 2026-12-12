@@ -46,6 +46,16 @@ pub enum Link {
     Down(String),
 }
 
+impl fmt::Display for Link {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Link::Connecting => f.write_str("connecting"),
+            Link::Connected(name) => write!(f, "connected to {name}"),
+            Link::Down(why) => write!(f, "down ({why})"),
+        }
+    }
+}
+
 /// What the interface reads.
 pub struct State {
     pub mixer: Mixer,

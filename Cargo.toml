@@ -16,7 +16,9 @@ buttplug_core = "=11.0.2"
 buttplug_server = "=12.0.2"
 buttplug_server_device_config = "=12.0.1"
 buttplug_transport_websocket_tungstenite = "=12.0.0"
+crossterm = { version = "=0.29.0", features = ["event-stream"] }
 futures = "=0.3.34"
+ratatui = "=0.30.2"
 serde = { version = "=1.0.230", features = ["derive"] }
 tokio = { version = "=1.54.1", features = ["full"] }
 tokio-tungstenite = "=0.30.0"
@@ -24,5 +26,6 @@ toml = "=1.2.3"
 uuid = { version = "=1.29.1", features = ["v4"] }
 
 [dev-dependencies]
+portable-pty = "=0.9.0"
 serde_json = "=1.0.154"
 tempfile = "=3.27.0"
