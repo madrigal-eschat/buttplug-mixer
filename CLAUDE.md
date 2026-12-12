@@ -13,6 +13,7 @@ authority: do not change its decisions without changing the design first.
 cargo fmt                                    # format
 cargo fmt --check                            # format check (CI)
 cargo clippy --all-targets -- -D warnings    # lint (CI and pre-commit)
+rustup run 1.100.1 cargo clippy --all-targets -- -D warnings  # CI's toolchain
 cargo test                                   # unit and CLI tests
 cargo test <name>                            # one test by name substring
 cargo build                                  # binary: target/debug/buttplug-mixer
@@ -26,13 +27,32 @@ tests before each commit.
 
 ## Layout
 
-- `src/main.rs`: the command line. So far it only handles `--help` and
-  `--version`. `run` takes its output streams as arguments so the tests can
-  check what it prints.
-- `tests/cli.rs`: runs the built binary.
+- `src/main.rs`: calls `cli::run` with the real arguments and streams.
+- `src/cli.rs`: the command line. `run` takes its output streams as arguments
+  so the tests can check what it prints; `headless` takes the future that
+  stops it.
+- `src/config.rs`: the config file, its place and how it is saved.
+- `src/mixer.rs`: the modes and the mixing. No I/O: levels in, changes out.
+- `src/mirror.rs`: turns the real server's toys into mirror device
+  definitions, one per toy, keeping the real device index.
+- `src/downstream.rs`: the listener. Each program gets its own Buttplug
+  server over the current mirrors; what it sends becomes `ProgramEvent`s.
+- `src/upstream.rs`: the one client of the real server.
+- `src/daemon.rs`: wires the three together and reconnects upstream. The
+  interface reads its `Handle` and sends it `Control`s.
+- `src/tui/`: the terminal interface. `app.rs` is the keys, `view.rs` the
+  drawing, `activity.rs` the graphs, `mod.rs` the loop.
+- `tests/cli.rs`: runs the built binary, on a pseudo-terminal for the
+  interface.
 
-There is no mixer logic yet. The first task is the throwaway test the design
-describes.
+## Tests
+
+There is no real hardware in the tests. The fake upstream server in
+`downstream::tests` is the mixer's own listener serving made-up toys (`edge`)
+and reporting what reaches them, so the upstream, daemon and interface tests
+run against it over localhost websockets. Programs are a `buttplug_client`
+(spec v4) and raw spec v3 JSON (`V3`). Drawing is checked with ratatui's
+`TestBackend`. Tests bind port 0, so they run in parallel.
 
 ## Rules
 
