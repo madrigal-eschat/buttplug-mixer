@@ -168,11 +168,8 @@ async fn run_upstream(
                 current.send_replace(Some(upstream.clone()));
                 let name = upstream.server_name().unwrap_or_default();
                 link.send_replace(Link::Connected(name));
-                loop {
-                    match events.next().await {
-                        Some(UpstreamEvent::ToysChanged) => refresh(&upstream, &state, &mirrors),
-                        Some(UpstreamEvent::Disconnected) | None => break,
-                    }
+                while let Some(UpstreamEvent::ToysChanged) = events.next().await {
+                    refresh(&upstream, &state, &mirrors);
                 }
                 current.send_replace(None);
                 link.send_replace(Link::Down("the server went away".into()));
