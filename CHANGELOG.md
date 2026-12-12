@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.5.0...v1.6.0) (2026-12-12)
+
+
+### Features
+
+* **tui:** show the toys and change their modes in the terminal ([dd154ca](https://github.com/madrigal-eschat/buttplug-mixer/commit/dd154ca180eaf22a0ee77da0c9d36e67481933cc))
+
 # [1.5.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.4.0...v1.5.0) (2026-12-12)
 
 
