@@ -3,4 +3,5 @@
 //! The design is in `docs/superpowers/specs/2026-12-11-buttplug-mixer-design.md`
 //! and the build plan in `docs/superpowers/plans/2026-12-12-buttplug-mixer.md`.
 
+pub mod config;
 pub mod mixer;
