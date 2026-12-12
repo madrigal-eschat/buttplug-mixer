@@ -10,7 +10,7 @@ use buttplug_server_device_config::{
     BaseDeviceIdentifier, DeviceConfigurationManager, ProtocolCommunicationSpecifier,
     RangeWithLimit, ServerDeviceDefinitionBuilder, ServerDeviceFeature, ServerDeviceFeatureOutput,
     ServerDeviceFeatureOutputPositionProperties, ServerDeviceFeatureOutputValueProperties,
-    SimulatedDeviceConfigEntry, SimulatedSpecifier, load_protocol_configs,
+    SimulatedDeviceConfigEntry, SimulatedSpecifier, UserDeviceIdentifier, load_protocol_configs,
 };
 use uuid::Uuid;
 
@@ -100,14 +100,26 @@ pub fn build_mirror_config(toys: &[ToyDescription]) -> DeviceConfigurationManage
                 Default::default(),
             ));
         }
+        let base = def.finish();
         builder.base_device_definition(
             &BaseDeviceIdentifier::new_with_identifier("simulated", &ident),
-            Arc::new(def.finish()),
+            Arc::new(base.clone()),
         );
+        // A user definition for the mirror's address pins its device index
+        // to the upstream one, so programs see the same indexes.
+        let address = format!("{MIRROR_PREFIX}{}", toy.index);
+        let mut user = ServerDeviceDefinitionBuilder::from_base(&base, Uuid::new_v4(), true);
+        user.index(toy.index).display_name(&Some(toy.name.clone()));
+        builder
+            .user_device_definition(
+                &UserDeviceIdentifier::new(&address, "simulated", &Some(ident.clone())),
+                &user.finish(),
+            )
+            .expect("the mirror's base definition is registered");
         simulated.push(SimulatedDeviceConfigEntry {
             identifier: ident,
             display_name: Some(toy.name.clone()),
-            address: format!("{MIRROR_PREFIX}{}", toy.index),
+            address,
         });
     }
     builder.add_simulated_devices(simulated);
@@ -146,7 +158,6 @@ fn mirror_output(t: OutputType, range: RangeInclusive<i32>) -> Option<ServerDevi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use buttplug_server_device_config::UserDeviceIdentifier;
 
     fn edge() -> ToyDescription {
         ToyDescription {
@@ -184,6 +195,7 @@ mod tests {
         let dcm = build_mirror_config(&[edge()]);
         let def = definition(&dcm, 3);
         assert_eq!(def.name(), "Edge");
+        assert_eq!(def.index(), 3, "programs see the upstream index");
         let features: Vec<u32> = def.features().keys().copied().collect();
         assert_eq!(features, [0, 2]);
         let motor = def.features()[&0].as_device_feature().unwrap();
