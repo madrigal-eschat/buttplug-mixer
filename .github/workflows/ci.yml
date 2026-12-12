@@ -1,0 +1,75 @@
+# From madrigal-eschat/ci-workflows examples/rust-project-ci.yml (v1.2.0).
+# The release job needs the GH_TOKEN repository secret: a fine-grained PAT
+# with contents, issues and pull-requests write.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  commitlint:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_commitlint.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    with:
+      from-sha: ${{ github.event.pull_request.base.sha }}
+      to-sha: ${{ github.event.pull_request.head.sha }}
+
+  ci:
+    permissions:
+      contents: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_rust-ci.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+
+  coverage:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_rust-coverage.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    with:
+      base-ref: ${{ github.base_ref }}
+
+  gitleaks:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_gitleaks.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+
+  markdown-lint:
+    permissions:
+      contents: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_markdown-lint.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    with:
+      files: README.md CLAUDE.md
+
+  prose-lint:
+    permissions:
+      contents: read
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_prose-lint.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    with:
+      files: README.md CLAUDE.md
+
+  release:
+    if: github.event_name == 'push'
+    needs: ci
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_semrel.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    secrets:
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+  release-assets:
+    if: needs.release.outputs.released == 'true'
+    needs: release
+    uses: madrigal-eschat/ci-workflows/.github/workflows/_rust-release-assets.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
+    with:
+      binary-name: buttplug-mixer
+      release-tag: ${{ needs.release.outputs.tag }}
+    permissions:
+      contents: write
