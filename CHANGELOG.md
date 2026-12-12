@@ -1,3 +1,16 @@
+# [1.1.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.0.0...v1.1.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** take the release token from the RELEASE_TOKEN secret ([7131dec](https://github.com/madrigal-eschat/buttplug-mixer/commit/7131dec1217cd1113469f76293112f732a676bab))
+
+
+### Features
+
+* **mixer:** add the mixing modes and output classes ([f199834](https://github.com/madrigal-eschat/buttplug-mixer/commit/f1998344d75cc27cd9f6737367db8fc29cd2e2de))
+* **mixer:** mix per-program levels for each toy output ([a3ecaaf](https://github.com/madrigal-eschat/buttplug-mixer/commit/a3ecaafec62374fce54213e61d63f7ef6f45d826))
+
 # 1.0.0 (2026-12-12)
 
 
