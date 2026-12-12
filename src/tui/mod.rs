@@ -1,6 +1,7 @@
 //! The terminal interface: the toy list and mode selection from the design
 //! sketch, drawn with ratatui and driven by crossterm key events.
 
+pub mod activity;
 pub mod app;
 pub mod view;
 
@@ -13,10 +14,14 @@ use ratatui::Terminal;
 use ratatui::backend::Backend;
 
 use crate::daemon::Handle;
+use activity::Activity;
 use app::App;
 
+/// How often the graphs take a sample and the screen redraws.
+const TICK: Duration = Duration::from_millis(250);
+
 /// Runs the interface on `terminal` until the user quits or `keys` ends,
-/// redrawing on every key and every 100 ms.
+/// redrawing on every key and every tick.
 pub async fn run<B: Backend>(
     terminal: &mut Terminal<B>,
     handle: &Handle,
@@ -27,28 +32,50 @@ where
 {
     let mut keys = std::pin::pin!(keys);
     let mut app = App::default();
-    let mut tick = tokio::time::interval(Duration::from_millis(100));
+    let mut activity = Activity::new(view::GRAPH);
+    let mut tick = tokio::time::interval(TICK);
     while !app.quit {
-        let toys = handle.state.lock().expect("state lock").mixer.snapshot();
+        let (toys, priority) = {
+            let state = handle.state.lock().expect("state lock");
+            (state.mixer.snapshot(), state.mixer.effective_priority())
+        };
         app.clamp(toys.len());
+        let incoming = toys
+            .get(app.selected)
+            .map(|toy| activity.incoming(toy.index, &priority))
+            .unwrap_or_default();
+        let names: Vec<&str> = incoming.iter().map(|p| p.name).collect();
+        app.clamp_programs(names.len());
         let link = handle.link.borrow().clone();
         let notice = handle.notice.borrow().clone();
+        let screen = view::Screen {
+            app: &app,
+            toys: &toys,
+            activity: &activity,
+            incoming: &incoming,
+            link: &link,
+            notice: notice.as_deref(),
+        };
         terminal
-            .draw(|frame| view::draw(frame, &app, &toys, &link, notice.as_deref()))
+            .draw(|frame| view::draw(frame, &screen))
             .map_err(io::Error::other)?;
-        tokio::select! {
+        let event = tokio::select! {
             biased;
-            event = keys.next() => match event {
-                Some(Ok(Event::Key(key))) => {
-                    if let Some(control) = app.on_key(key, &toys) {
-                        let _ = handle.control.send(control).await;
-                    }
+            event = keys.next() => event,
+            _ = tick.tick() => {
+                activity.sample(&toys);
+                continue;
+            }
+        };
+        match event {
+            Some(Ok(Event::Key(key))) => {
+                if let Some(control) = app.on_key(key, &toys, &names) {
+                    let _ = handle.control.send(control).await;
                 }
-                Some(Ok(_)) => {}
-                Some(Err(e)) => return Err(e),
-                None => break,
-            },
-            _ = tick.tick() => {}
+            }
+            Some(Ok(_)) => {}
+            Some(Err(e)) => return Err(e),
+            None => break,
         }
     }
     Ok(())
@@ -90,6 +117,36 @@ mod tests {
         assert_eq!(state.lock().unwrap().mixer.mode(7), Some(Mode::Latest));
         let screen = format!("{:?}", terminal.backend().buffer());
         assert!(screen.contains("Edge"), "{screen}");
+    }
+
+    #[tokio::test]
+    async fn minus_on_a_program_lowers_it_in_the_priority_order() {
+        use crate::daemon::tests::{running, toy_value};
+        use crate::downstream::tests::{V3, v4_client, vibrate};
+        let (mut fake, handle) = running(Config::default(), None).await;
+        let four = v4_client(handle.listen, "four").await;
+        vibrate(&four, 0, 0.6).await;
+        toy_value(&mut fake).await;
+        let mut three = V3::connect(handle.listen, "three").await;
+        let devices = three.devices().await;
+        three.scalar(&devices[0], 0, 0.3).await;
+        let before = handle.state.lock().unwrap().mixer.effective_priority();
+        assert_eq!(before, ["four", "three"]);
+        let mut terminal = Terminal::new(TestBackend::new(60, 14)).unwrap();
+        // Pause before each key, so the graphs take samples first.
+        let codes = [KeyCode::Tab, KeyCode::Char('-'), KeyCode::Char('q')];
+        let events = futures::stream::iter(keys(&codes)).then(|event| async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            event
+        });
+        run(&mut terminal, &handle, events).await.unwrap();
+        let state = handle.state.clone();
+        handle.shutdown().await;
+        let after = state.lock().unwrap().mixer.effective_priority();
+        assert_eq!(after, ["three", "four"]);
+        let screen = format!("{:?}", terminal.backend().buffer());
+        assert!(screen.contains("Edge, incoming"), "{screen}");
+        drop(three);
     }
 
     #[tokio::test]
