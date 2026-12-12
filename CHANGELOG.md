@@ -1,3 +1,11 @@
+# [1.7.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.6.0...v1.7.0) (2026-12-12)
+
+
+### Features
+
+* **tui:** keep an activity history per program and toy ([6c6a2ba](https://github.com/madrigal-eschat/buttplug-mixer/commit/6c6a2ba56ffae84f9049df0fbfdb86b757071e10))
+* **tui:** show activity graphs and set the priority order ([39dcfe9](https://github.com/madrigal-eschat/buttplug-mixer/commit/39dcfe95a3c542e5ba972f8484171330ef861aa7))
+
 # [1.6.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.5.0...v1.6.0) (2026-12-12)
 
 
