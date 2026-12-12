@@ -1,14 +1,17 @@
 //! The command line.
 
 use std::fmt::Display;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use crate::config::{self, config_path};
-use crate::daemon::{self, Link, Settings};
+use crossterm::event::EventStream;
+
+use crate::daemon::{self, Handle, Link, Settings};
+use crate::tui;
 
 const NAME: &str = env!("CARGO_PKG_NAME");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -31,7 +34,7 @@ Options:
   -h, --help          Print this help
   -V, --version       Print the version
 
-The terminal interface is not built yet: use --headless.
+With no --headless it runs the terminal interface: ↑↓ toy, ←→ mode, q quit.
 ";
 
 /// Settings given on the command line; they win over the config file.
@@ -47,10 +50,10 @@ pub struct Options {
 enum Command {
     Help,
     Version,
-    Usage,
     Unknown(String),
     Invalid(String),
     Headless(Options),
+    Interactive(Options),
 }
 
 fn parse(args: impl IntoIterator<Item = String>) -> Command {
@@ -85,7 +88,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Command {
     if headless {
         Command::Headless(opts)
     } else {
-        Command::Usage
+        Command::Interactive(opts)
     }
 }
 
@@ -101,7 +104,6 @@ pub fn run(
             ExitCode::SUCCESS,
             write!(out, "{NAME} {VERSION}\n\n{USAGE}"),
         ),
-        Command::Usage => (ExitCode::from(2), write!(err, "{USAGE}")),
         Command::Unknown(arg) => (
             ExitCode::from(2),
             write!(err, "{NAME}: unknown argument '{arg}'\n\n{USAGE}"),
@@ -111,15 +113,16 @@ pub fn run(
             let runtime = tokio::runtime::Runtime::new().expect("a tokio runtime");
             (runtime.block_on(headless(opts, err, interrupted())), Ok(()))
         }
+        Command::Interactive(opts) => (interactive(opts, err), Ok(())),
     };
     // A closed pipe is not worth a different exit code.
     drop(written);
     code
 }
 
-/// Runs the mixer without the interface until `stop` completes, reporting
-/// the upstream link on `err`.
-async fn headless(opts: Options, err: &mut impl Write, stop: impl Future<Output = ()>) -> ExitCode {
+/// Loads the config, applies the command-line options and starts the
+/// mixer. A failure is reported on `err` and becomes the exit code.
+async fn start(opts: Options, err: &mut impl Write) -> Result<Handle, ExitCode> {
     let path = opts.config.or_else(|| {
         config_path(
             std::env::var_os("XDG_CONFIG_HOME"),
@@ -128,7 +131,7 @@ async fn headless(opts: Options, err: &mut impl Write, stop: impl Future<Output 
     });
     let config = match path.as_deref().map(config::load).transpose() {
         Ok(config) => config.unwrap_or_default(),
-        Err(e) => return fail(err, e),
+        Err(e) => return Err(fail(err, e)),
     };
     let settings = Settings {
         upstream: opts.upstream.unwrap_or_else(|| config.upstream.clone()),
@@ -137,9 +140,17 @@ async fn headless(opts: Options, err: &mut impl Write, stop: impl Future<Output 
         retry: RETRY,
         scan_for: SCAN_FOR,
     };
-    let handle = match daemon::start(settings, config).await {
+    daemon::start(settings, config)
+        .await
+        .map_err(|e| fail(err, e))
+}
+
+/// Runs the mixer without the interface until `stop` completes, reporting
+/// the upstream link on `err`.
+async fn headless(opts: Options, err: &mut impl Write, stop: impl Future<Output = ()>) -> ExitCode {
+    let handle = match start(opts, err).await {
         Ok(handle) => handle,
-        Err(e) => return fail(err, e),
+        Err(code) => return code,
     };
     let _ = writeln!(err, "{NAME}: listening on {}", handle.listen);
     let mut link = handle.link.clone();
@@ -155,12 +166,31 @@ async fn headless(opts: Options, err: &mut impl Write, stop: impl Future<Output 
     ExitCode::SUCCESS
 }
 
+/// Runs the mixer with the terminal interface on the real terminal.
+fn interactive(opts: Options, err: &mut impl Write) -> ExitCode {
+    if !std::io::stdout().is_terminal() {
+        return fail(
+            err,
+            "the terminal interface needs a terminal; use --headless to run without it",
+        );
+    }
+    let runtime = tokio::runtime::Runtime::new().expect("a tokio runtime");
+    runtime.block_on(async {
+        let handle = match start(opts, err).await {
+            Ok(handle) => handle,
+            Err(code) => return code,
+        };
+        // Raw mode and the alternate screen, restored on exit and on panic.
+        let mut terminal = ratatui::init();
+        let result = tui::run(&mut terminal, &handle, EventStream::new()).await;
+        ratatui::restore();
+        handle.shutdown().await;
+        result.map_or_else(|e| fail(err, e), |()| ExitCode::SUCCESS)
+    })
+}
+
 fn report(err: &mut impl Write, link: &Link) {
-    let _ = match link {
-        Link::Connecting => writeln!(err, "{NAME}: upstream: connecting"),
-        Link::Connected(name) => writeln!(err, "{NAME}: upstream: connected to {name}"),
-        Link::Down(why) => writeln!(err, "{NAME}: upstream: down ({why})"),
-    };
+    let _ = writeln!(err, "{NAME}: upstream: {link}");
 }
 
 fn fail(err: &mut impl Write, e: impl Display) -> ExitCode {
@@ -222,8 +252,14 @@ mod tests {
     }
 
     #[test]
-    fn options_without_headless_print_the_usage() {
-        assert_eq!(parsed(&["--listen", "127.0.0.1:1"]), Command::Usage);
+    fn options_without_headless_run_the_terminal_interface() {
+        assert_eq!(
+            parsed(&["--listen", "127.0.0.1:1"]),
+            Command::Interactive(Options {
+                listen: Some("127.0.0.1:1".parse().unwrap()),
+                ..Options::default()
+            })
+        );
     }
 
     #[test]
@@ -380,11 +416,8 @@ mod tests {
     }
 
     #[test]
-    fn no_arguments_prints_usage_to_stderr_and_fails() {
-        let (code, out, err) = run_with(&[]);
-        assert_eq!(code, ExitCode::from(2));
-        assert_eq!(out, "");
-        assert!(err.contains("Usage: buttplug-mixer [OPTIONS]"));
+    fn no_arguments_run_the_terminal_interface() {
+        assert_eq!(parsed(&[]), Command::Interactive(Options::default()));
     }
 
     #[test]

@@ -9,4 +9,5 @@ pub mod daemon;
 pub mod downstream;
 pub mod mirror;
 pub mod mixer;
+pub mod tui;
 pub mod upstream;
