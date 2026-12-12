@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.1.0...v1.2.0) (2026-12-12)
+
+
+### Features
+
+* **config:** read and write the config file ([2de4799](https://github.com/madrigal-eschat/buttplug-mixer/commit/2de47999bfae49f56804595962aa741863e93348))
+
 # [1.1.0](https://github.com/madrigal-eschat/buttplug-mixer/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 
