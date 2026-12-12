@@ -1,5 +1,5 @@
 # From madrigal-eschat/ci-workflows examples/rust-project-ci.yml (v1.2.0).
-# The release job needs the GH_TOKEN repository secret: a fine-grained PAT
+# The release job needs the RELEASE_TOKEN repository secret: a fine-grained PAT
 # with contents, issues and pull-requests write.
 
 name: CI
@@ -61,7 +61,7 @@ jobs:
       pull-requests: write
     uses: madrigal-eschat/ci-workflows/.github/workflows/_semrel.yml@901ba5472928a008524b102bfbdd2fb98637aef2 # v1.2.0
     secrets:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
   release-assets:
     if: needs.release.outputs.released == 'true'
