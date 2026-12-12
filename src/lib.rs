@@ -7,3 +7,4 @@ pub mod config;
 pub mod downstream;
 pub mod mirror;
 pub mod mixer;
+pub mod upstream;
