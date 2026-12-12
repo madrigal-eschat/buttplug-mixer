@@ -6,13 +6,13 @@ use std::sync::Arc;
 
 use buttplug_core::message::StartScanningV0;
 use buttplug_core::message::serializer::{ButtplugMessageSerializer, ButtplugSerializedMessage};
-use buttplug_server::ButtplugServerBuilder;
 use buttplug_server::device::ServerDeviceManagerBuilder;
 use buttplug_server::message::ButtplugServerMessageVariant;
 use buttplug_server::message::serializer::ButtplugServerJSONSerializer;
 use buttplug_server::message::spec_enums::ButtplugCheckedClientMessageV4;
+use buttplug_server::{ButtplugServer, ButtplugServerBuilder};
 use buttplug_server_device_config::DeviceConfigurationManager;
-use futures::stream::SplitSink;
+use futures::stream::{BoxStream, SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
@@ -56,6 +56,7 @@ pub async fn serve(listener: TcpListener, mirrors: Mirrors, events: mpsc::Sender
 }
 
 type Sink = SplitSink<WebSocketStream<TcpStream>, Message>;
+type Source = SplitStream<WebSocketStream<TcpStream>>;
 
 /// One program: its own Buttplug server and device manager, so the output
 /// observations are this program's alone.
@@ -84,57 +85,104 @@ async fn run_connection(
         .finish()
         .expect("a server");
     let dm = server.device_manager();
-    let mut observations = Box::pin(
-        server
-            .output_observation_stream()
-            .expect("observations are turned on")
-            .filter_map(move |obs| {
-                let info = dm.device_info(obs.device_index);
-                let address = info.map(|i| i.identifier().address().clone());
-                let key = output_key(address.as_deref(), obs.feature_index, &obs.output_type);
-                let value = obs.value.round() as i32;
-                let event = key.map(|key| ProgramEvent::Output { client, key, value });
-                futures::future::ready(event)
-            }),
-    );
-    let mut server_events = Box::pin(server.event_stream());
-    let serializer = ButtplugServerJSONSerializer::default();
-    let (mut sink, mut source) = ws.split();
-    let mut announced = false;
-    loop {
-        tokio::select! {
-            frame = source.next() => {
-                let text = match frame {
-                    Some(Ok(Message::Text(text))) => text,
-                    Some(Ok(Message::Close(_)) | Err(_)) | None => break,
-                    Some(Ok(_)) => continue,
-                };
-                let Ok(messages) =
-                    serializer.deserialize(&ButtplugSerializedMessage::Text(text.to_string()))
-                else {
-                    continue;
-                };
-                for message in messages {
-                    let (Ok(reply) | Err(reply)) = server.parse_message(message).await;
-                    if !announced && let Some(name) = server.client_name() {
-                        announced = true;
-                        let _ = events.send(ProgramEvent::Connected { client, name }).await;
-                    }
-                    send(&mut sink, &serializer, reply).await;
-                }
-            }
-            Some(event) = server_events.next() => send(&mut sink, &serializer, event).await,
-            Some(output) = observations.next() => {
-                let _ = events.send(output).await;
-            }
-        }
-    }
+    let observations = server
+        .output_observation_stream()
+        .expect("observations are turned on")
+        .filter_map(move |obs| {
+            let info = dm.device_info(obs.device_index);
+            let address = info.map(|i| i.identifier().address().clone());
+            let key = output_key(address.as_deref(), obs.feature_index, &obs.output_type);
+            let value = obs.value.round() as i32;
+            let event = key.map(|key| ProgramEvent::Output { client, key, value });
+            futures::future::ready(event)
+        })
+        .boxed();
+    let (sink, source) = ws.split();
+    let mut connection = Connection {
+        client,
+        server: &server,
+        serializer: ButtplugServerJSONSerializer::default(),
+        sink,
+        source,
+        server_events: server.event_stream().boxed(),
+        observations,
+        events,
+        announced: false,
+    };
+    while let Flow::Continue = connection.step().await {}
+    // The socket and the observations stay open until the end.
+    let Connection {
+        sink: _sink,
+        source: _source,
+        server_events,
+        observations: _observations,
+        events,
+        ..
+    } = connection;
     // Stop forwarding server events first: the library's teardown DeviceList
     // cannot be converted for v3 programs, and the program has gone anyway.
     drop(server_events);
     let _ = server.disconnect().await;
     let _ = server.shutdown().await;
     let _ = events.send(ProgramEvent::Disconnected { client }).await;
+}
+
+/// Whether a connection goes on after a step.
+enum Flow {
+    Continue,
+    Stop,
+}
+
+/// A program's connection while it is open.
+struct Connection<'a> {
+    client: ClientId,
+    server: &'a ButtplugServer,
+    serializer: ButtplugServerJSONSerializer,
+    sink: Sink,
+    source: Source,
+    server_events: BoxStream<'a, ButtplugServerMessageVariant>,
+    observations: BoxStream<'a, ProgramEvent>,
+    events: mpsc::Sender<ProgramEvent>,
+    /// Whether `Connected` has been reported yet.
+    announced: bool,
+}
+
+impl Connection<'_> {
+    /// Handles whichever comes first: a frame from the program, an event from
+    /// its server, or an output observation. Stops when the program has gone.
+    async fn step(&mut self) -> Flow {
+        tokio::select! {
+            frame = self.source.next() => {
+                let text = match frame {
+                    Some(Ok(Message::Text(text))) => text,
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => return Flow::Stop,
+                    Some(Ok(_)) => return Flow::Continue,
+                };
+                let Ok(messages) = self
+                    .serializer
+                    .deserialize(&ButtplugSerializedMessage::Text(text.to_string()))
+                else {
+                    return Flow::Continue;
+                };
+                for message in messages {
+                    let (Ok(reply) | Err(reply)) = self.server.parse_message(message).await;
+                    if !self.announced && let Some(name) = self.server.client_name() {
+                        self.announced = true;
+                        let event = ProgramEvent::Connected { client: self.client, name };
+                        let _ = self.events.send(event).await;
+                    }
+                    send(&mut self.sink, &self.serializer, reply).await;
+                }
+            }
+            Some(event) = self.server_events.next() => {
+                send(&mut self.sink, &self.serializer, event).await;
+            }
+            Some(output) = self.observations.next() => {
+                let _ = self.events.send(output).await;
+            }
+        }
+        Flow::Continue
+    }
 }
 
 async fn send(
